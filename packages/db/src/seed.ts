@@ -194,7 +194,51 @@ async function main() {
     }
   }
 
+  // After a local uploads wipe (gitignored dir), restore any version whose
+  // contentHash still matches a fixture PDF we just copied into uploadDir.
+  await restoreMissingUploadsByHash();
+
   console.log(`Seeded types + batch + ${manifest.length} documents (version 1 only).`);
+}
+
+/** Rebuild missing on-disk PDFs when contentHash matches a file already in uploadDir. */
+async function restoreMissingUploadsByHash() {
+  const { readdirSync } = await import("node:fs");
+  const hashToPath = new Map<string, string>();
+
+  for (const name of readdirSync(uploadDir)) {
+    if (!name.toLowerCase().endsWith(".pdf")) continue;
+    const full = join(uploadDir, name);
+    const hash = await hashPdfFile(full);
+    if (hash && !hashToPath.has(hash)) hashToPath.set(hash, full);
+  }
+
+  if (hashToPath.size === 0) return;
+
+  const versions = await prisma.documentVersion.findMany({
+    select: { id: true, storagePath: true, contentHash: true },
+  });
+
+  let restored = 0;
+  for (const version of versions) {
+    if (!version.storagePath || isRemotePath(version.storagePath)) continue;
+    if (existsSync(version.storagePath)) continue;
+    if (!version.contentHash) continue;
+
+    const source = hashToPath.get(version.contentHash);
+    if (!source) continue;
+
+    copyFileSync(source, version.storagePath);
+    restored += 1;
+  }
+
+  if (restored > 0) {
+    console.log(`Restored ${restored} missing upload file(s) from content-hash matches.`);
+  }
+}
+
+function isRemotePath(path: string): boolean {
+  return /^https?:\/\//i.test(path);
 }
 
 main()

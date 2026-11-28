@@ -136,9 +136,9 @@ Relative times are from the first chat of this session (**Fri Nov 27, 2026, 11:5
 
 ## D23 — Vercel multi-service + Neon + Blob (+~150min)
 
-**Choice:** Single Vercel project with services `api` (Express) + `web` (Next.js), public rewrites `/api` → api and `/` → web, service binding `API_URL` for SSR, and a **Vercel Daemon** running the BullMQ worker image. Postgres via **Neon** (Vercel integration). PDFs via **Vercel Blob** when `BLOB_READ_WRITE_TOKEN` is set (Functions and Daemons do not share disk). Redis via Marketplace (Upstash) for the queue. Express mounts routes at both `/api` and `/` for rewrite + binding compatibility.
+**Choice:** Single Vercel project with services `api` (Express) + `web` (Next.js), public rewrites `/api` → api and `/` → web, service binding `API_URL` for SSR, and a **Vercel Daemon** running the BullMQ worker image. Postgres via **Neon** (Vercel integration). PDFs via a **public Vercel Blob** store (`PUBLIC_BLOB_READ_WRITE_TOKEN` / `PUBLIC_BLOB_STORE_ID`; falls back to `BLOB_READ_WRITE_TOKEN`) so Functions and Daemons share files without private-URL auth. Redis via Marketplace (Upstash) for the queue. Express mounts routes at both `/api` and `/` for rewrite + binding compatibility.
 
-**Why:** Keep deploy surface on one platform; Neon matches the existing Prisma schema; Blob is required so the daemon can read uploads that landed in a Function.
+**Why:** Keep deploy surface on one platform; Neon matches the existing Prisma schema; Blob is required so the daemon can read uploads that landed in a Function; public access keeps `fetch(storagePath)` and PDF.js simple.
 
 ## D24 — Vercel API entry is a bundled `.mjs` (+deploy)
 
