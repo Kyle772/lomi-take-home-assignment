@@ -5,9 +5,19 @@ export function isRemoteStoragePath(path: string): boolean {
   return /^https?:\/\//i.test(path);
 }
 
-/** Persist a multer disk upload. On Vercel (BLOB_READ_WRITE_TOKEN), push to Blob and return the URL. */
+/** Prefer the public Blob store token; fall back to the default private-store token. */
+function resolveBlobReadWriteToken(): string | undefined {
+  return (
+    process.env.PUBLIC_BLOB_READ_WRITE_TOKEN ||
+    process.env.BLOB_READ_WRITE_TOKEN ||
+    undefined
+  );
+}
+
+/** Persist a multer disk upload. On Vercel (Blob token), push to Blob and return the URL. */
 export async function persistUploadedFile(file: Express.Multer.File): Promise<string> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  const token = resolveBlobReadWriteToken();
+  if (!token) {
     return file.path;
   }
 
@@ -15,6 +25,7 @@ export async function persistUploadedFile(file: Express.Multer.File): Promise<st
     access: "public",
     contentType: "application/pdf",
     multipart: true,
+    token,
   });
 
   try {
